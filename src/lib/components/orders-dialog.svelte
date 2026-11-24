@@ -1,5 +1,6 @@
 <script lang="ts">
 	import * as Dialog from "$lib/components/ui/dialog/index.js"
+	import { formatAqua } from "$lib/currency"
 
 	type Order = {
 		id: string
@@ -8,6 +9,9 @@
 			orderItem: string
 			qty: number
 			status: string
+			// Set on denied orders only
+			denyReason?: string
+			refundHundredths?: number
 		}
 	}
 
@@ -36,19 +40,24 @@
 
 			<div class="orders flex w-full flex-1 flex-col gap-3 overflow-y-auto pr-1">
 				{#each orders as order (order.id)}
-					{@const isPending = order.fields.status !== "fulfilled"}
+					{@const isDenied = order.fields.status === "denied"}
+					{@const isPending = !isDenied && order.fields.status !== "fulfilled"}
 
 					<div class="group relative flex h-32 w-full shrink-0 flex-col">
 						<div
-							class="absolute inset-0 translate-x-0.5 translate-y-0.5 rounded-xl opacity-50 transition-transform {isPending
-								? 'bg-primary/20'
-								: 'bg-emerald-600/20'}">
+							class="absolute inset-0 translate-x-0.5 translate-y-0.5 rounded-xl opacity-50 transition-transform {isDenied
+								? 'bg-red-600/20'
+								: isPending
+									? 'bg-primary/20'
+									: 'bg-emerald-600/20'}">
 						</div>
 
 						<div
-							class="relative z-10 flex h-full w-full gap-4 rounded-xl border-2 bg-secondary p-3 transition-all {isPending
-								? 'border-border hover:border-primary/50'
-								: 'border-emerald-700/60 hover:border-emerald-700'}">
+							class="relative z-10 flex h-full w-full gap-4 rounded-xl border-2 bg-secondary p-3 transition-all {isDenied
+								? 'border-red-700/60 hover:border-red-700'
+								: isPending
+									? 'border-border hover:border-primary/50'
+									: 'border-emerald-700/60 hover:border-emerald-700'}">
 							<div
 								class="relative flex aspect-square h-full shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-background p-2">
 								<img
@@ -74,12 +83,26 @@
 									</p>
 								</div>
 
+								{#if isDenied && order.fields.denyReason}
+									<p class="line-clamp-2 font-body text-xs text-muted-foreground" title={order.fields.denyReason}>
+										Reason: <span class="text-foreground">{order.fields.denyReason}</span>
+									</p>
+								{/if}
+
 								<div class="mt-auto pt-2">
 									<span
-										class="inline-flex rounded-md border px-2 py-1 font-display text-[10px] font-bold tracking-wider uppercase {isPending
-											? 'border-primary/40 bg-primary/10 text-primary'
-											: 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'}">
-										{isPending ? "Pending" : "Fulfilled"}
+										class="inline-flex rounded-md border px-2 py-1 font-display text-[10px] font-bold tracking-wider uppercase {isDenied
+											? 'border-red-400/40 bg-red-500/15 text-red-300'
+											: isPending
+												? 'border-primary/40 bg-primary/10 text-primary'
+												: 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'}">
+										{isDenied
+											? order.fields.refundHundredths
+												? `Denied · ${formatAqua(order.fields.refundHundredths)} refunded`
+												: "Denied"
+											: isPending
+												? "Pending"
+												: "Fulfilled"}
 									</span>
 								</div>
 							</div>

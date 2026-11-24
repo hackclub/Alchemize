@@ -1,5 +1,9 @@
 <script>
 	import Button from "$lib/components/ui/button/button.svelte"
+	import Textarea from "$lib/components/ui/textarea/textarea.svelte"
+	import * as Dialog from "$lib/components/ui/dialog"
+	import { formatAqua } from "$lib/currency"
+	import { DENY_REASON_MAX_LENGTH } from "$lib/orders"
 	import { MapPin, PackageCheck, Calendar, User, Repeat, Undo2 } from "lucide-svelte"
 	import { toast } from "svelte-sonner"
 	const { data } = $props()
@@ -25,6 +29,36 @@
 			})
 		window.location.href = "/admin/fulfillment"
 	}
+
+	let denyDialogOpen = $state(false)
+	let denyReason = $state("")
+	let denying = $state(false)
+	const canDeny = order.state === "pending" && order.refundHundredths !== null
+	// Denying refunds the orderer, so it waits for the server's answer before leaving the page
+	const denyOrder = async () => {
+		const reason = denyReason.trim()
+		if (denying || reason === "") return
+		denying = true
+		try {
+			const response = await fetch(`/admin/fulfillment/deny`, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ orderId: order.id, reason, expectedRefundHundredths: order.refundHundredths }),
+			})
+			const result = await response.json().catch(() => ({}))
+			if (!response.ok) {
+				toast.error(result.error ?? "Failed to deny the order.")
+				return
+			}
+			toast.success(`Order denied, ${formatAqua(result.refundHundredths)} refunded.`)
+			window.location.href = "/admin/fulfillment"
+		} catch (error) {
+			console.error("Error denying order:", error)
+			toast.error("Couldn't reach the server. Reload the page to see whether the order was denied before retrying.")
+		} finally {
+			denying = false
+		}
+	}
 </script>
 
 <a href="/admin/fulfillment" class="absolute top-2 left-2 z-50 rounded-md p-1 hover:bg-zinc-900">
@@ -33,7 +67,19 @@
 
 <main
 	class="custom-scrollbar relative flex h-full max-h-screen w-full flex-col items-center justify-center overflow-x-hidden overflow-y-scroll p-4 text-primary md:p-8">
-	{#if order.fulfiller !== ""}
+	{#if order.state === "denied"}
+		<div
+			class="mb-20 flex min-h-10 w-3/5 flex-col items-center justify-center gap-1 rounded-xl border-2 border-red-600 bg-red-900/40 px-4 py-2 text-center">
+			<span>
+				Denied order{order.denial?.deniedBy ? `, denied by ${order.denial.deniedBy}` : ""}{order.denial
+					? `, ${formatAqua(order.denial.refundHundredths)} refunded`
+					: ""}
+			</span>
+			{#if order.denial?.reason}
+				<span class="text-sm wrap-break-word text-zinc-300">Reason: {order.denial.reason}</span>
+			{/if}
+		</div>
+	{:else if order.state === "fulfilled"}
 		<div class="mb-20 flex h-10 w-2/5 items-center justify-center rounded-xl border-2 border-green-600 bg-green-800/50">
 			!!!! Fullfilled order, Fulfilled by {order.fulfiller}
 		</div>
@@ -70,12 +116,25 @@
 			</div>
 
 			<div class="mt-6 grid grid-cols-1 gap-3 border-t border-slate-800/40 pt-6 sm:grid-cols-2">
-				{#if order.fulfiller === ""}
+				{#if order.state === "pending"}
 					<Button
 						class="w-full bg-emerald-600 font-medium text-primary-foreground shadow-lg transition-all hover:bg-emerald-500"
 						onclick={markAsFulfilled}>
 						Mark as Fulfilled
 					</Button>
+					<Button
+						variant="outline"
+						class="w-full border-red-700/70 font-medium text-red-300 transition-all hover:bg-red-900/40 hover:text-red-200"
+						disabled={!canDeny}
+						onclick={() => (denyDialogOpen = true)}>
+						Deny & Refund
+					</Button>
+					{#if !canDeny}
+						<p class="text-xs text-amber-400 sm:col-span-2">
+							This order can't be denied here: what it cost can't be worked out (no recorded price and the item is no
+							longer in the shop), so there's no amount to refund.
+						</p>
+					{/if}
 				{/if}
 				<!-- <Button
 					variant="outline"
@@ -185,6 +244,43 @@
 		</div>
 	</div>
 </main>
+
+<Dialog.Root bind:open={denyDialogOpen}>
+	<Dialog.Content class="sm:max-w-md">
+		<Dialog.Header>
+			<Dialog.Title>Deny order #{order.id}?</Dialog.Title>
+			<Dialog.Description>
+				{order.qty} x {order.name} for {order.email}. Denying refunds
+				<span class="font-semibold text-foreground">{formatAqua(order.refundHundredths ?? 0)}</span>
+				to their balance. This can't be undone.
+			</Dialog.Description>
+		</Dialog.Header>
+		{#if !order.priceRecorded}
+			<p class="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-300">
+				This order is from before the price paid was recorded, so the refund uses the item's current price. Check it
+				matches what they paid before denying.
+			</p>
+		{/if}
+		<div class="flex flex-col gap-1.5">
+			<label for="deny-reason" class="text-xs font-medium text-muted-foreground"
+				>Reason (the orderer will see this)</label>
+			<Textarea
+				id="deny-reason"
+				bind:value={denyReason}
+				maxlength={DENY_REASON_MAX_LENGTH}
+				placeholder="Why is this order being denied?" />
+		</div>
+		<Dialog.Footer>
+			<Button variant="outline" disabled={denying} onclick={() => (denyDialogOpen = false)}>Cancel</Button>
+			<Button
+				class="bg-red-700 text-white hover:bg-red-600"
+				disabled={denying || denyReason.trim() === ""}
+				onclick={denyOrder}>
+				{denying ? "Denying..." : "Deny & Refund"}
+			</Button>
+		</Dialog.Footer>
+	</Dialog.Content>
+</Dialog.Root>
 
 <style>
 	.custom-scrollbar::-webkit-scrollbar {

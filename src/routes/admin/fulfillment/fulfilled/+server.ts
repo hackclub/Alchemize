@@ -7,5 +7,8 @@ export const POST = async ({ request, locals }) => {
 	if (result.ok) {
 		return new Response(JSON.stringify({ message: "Order marked as fulfilled" }), { status: 200 })
 	}
-	return new Response(JSON.stringify({ error: "Failed to mark order as fulfilled" }), { status: result.status })
+	const { message } = await result.json()
+	return new Response(JSON.stringify({ error: message ?? "Failed to mark order as fulfilled" }), {
+		status: result.status,
+	})
 }

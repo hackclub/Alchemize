@@ -16,6 +16,7 @@ import {
 } from "drizzle-orm/pg-core"
 import type { Item, Log } from "./types"
 import { CURRENCY_KEY, CURRENCY_NAME, hundredthsToUnits, formatAqua, minutesToHundredths } from "./currency"
+import { computeRefundHundredths, encodeOrderDenial, parseOrderDenial, parseOrderId } from "./orders"
 import {
 	applyT2Award,
 	approvedAtT1By,
@@ -1237,6 +1238,7 @@ export const getOrdersByEmail = async (email: string): Promise<DBResponse> => {
 				qty: ordersTable.qty,
 				ordererEmail: ordersTable.ordererEmail,
 				status: ordersTable.status,
+				moreData: ordersTable.moreData,
 				itemName: shopItemsTable.name,
 				cdnImage: shopItemsTable.cdnImage,
 				// Price paid; orders from before it was recorded fall back to the item's current price
@@ -1246,7 +1248,13 @@ export const getOrdersByEmail = async (email: string): Promise<DBResponse> => {
 			.from(ordersTable)
 			.where(eq(ordersTable.ordererEmail, email))
 			.leftJoin(shopItemsTable, eq(ordersTable.itemID, shopItemsTable.itemID))
-		const records = toRecords(orders)
+		// The orderer gets why a denied order was denied and what came back, not who denied it or the raw column
+		const records = toRecords(
+			orders.map(({ moreData, ...order }) => {
+				const denial = order.status === "denied" ? parseOrderDenial(moreData) : null
+				return { ...order, denyReason: denial?.reason ?? "", refundHundredths: denial?.refundHundredths ?? 0 }
+			})
+		)
 		return respond(200, { records })
 	} catch (error) {
 		console.error("Database read failed:", error)
@@ -1503,6 +1511,8 @@ export const getAllOrders = async (): Promise<DBResponse> => {
 	return respond(200, { records })
 }
 export const getOrderDetailsById = async (orderId: string): Promise<DBResponse> => {
+	const id = parseOrderId(orderId)
+	if (id === null) return fail(404, "Order not found")
 	try {
 		const order = await db
 			.select({
@@ -1521,6 +1531,7 @@ export const getOrderDetailsById = async (orderId: string): Promise<DBResponse> 
 				itemDescription: shopItemsTable.description,
 				// Price paid; orders from before it was recorded fall back to the item's current price
 				priceHundredths: sql<number>`coalesce(${ordersTable.priceHundredths}, ${shopItemsTable.priceHundredths})`,
+				priceRecorded: sql<boolean>`${ordersTable.priceHundredths} IS NOT NULL`,
 				cdnImage: shopItemsTable.cdnImage,
 				priority: shopItemsTable.priority,
 
@@ -1530,7 +1541,7 @@ export const getOrderDetailsById = async (orderId: string): Promise<DBResponse> 
 				iv: userInternal.iv,
 			})
 			.from(ordersTable)
-			.where(eq(ordersTable.id, parseInt(orderId)))
+			.where(eq(ordersTable.id, id))
 			.leftJoin(shopItemsTable, eq(ordersTable.itemID, shopItemsTable.itemID))
 			.leftJoin(userInternal, eq(ordersTable.ordererEmail, userInternal.email))
 		if (order.length === 0) {
@@ -1589,16 +1600,95 @@ export const checkConfigByEmail = async (email: string): Promise<DBResponse> => 
 		lastName: dbRes[0].lastName !== "null",
 	})
 }
-export const markOrderAsFulfilled = async (orderId: string, fulfiller: string): Promise<DBResponse> => {
+export const markOrderAsFulfilled = async (orderId: unknown, fulfiller: string): Promise<DBResponse> => {
+	const id = parseOrderId(orderId)
+	if (id === null) return fail(400, "Invalid order id")
+	// A denied order was refunded, so it must never also be fulfilled
 	const updatedOrder = await db
 		.update(ordersTable)
 		.set({ status: "fulfilled", fulfiller })
-		.where(eq(ordersTable.id, parseInt(orderId)))
-		.returning()
+		.where(and(eq(ordersTable.id, id), ne(ordersTable.status, "denied")))
+		.returning({ id: ordersTable.id })
 	if (updatedOrder.length === 0) {
-		return fail(404, "Order not found")
+		const existing = await db.select({ id: ordersTable.id }).from(ordersTable).where(eq(ordersTable.id, id))
+		return existing.length === 0
+			? fail(404, "Order not found")
+			: fail(409, "This order was denied and refunded, so it can't be fulfilled")
 	}
 	return respond(200, { message: "Order marked as fulfilled" })
+}
+
+// Atomic order denial: mark the order denied, give the Aqua Regia back and record the ledger credit in a single
+// transaction. The order row is locked first, so a concurrent fulfil or a second deny waits and then sees the final
+// state: an order is never both refunded and fulfilled, and never refunded twice.
+// `expectedRefundHundredths` is the amount the admin confirmed; a different amount (an order without a recorded
+// price whose item was repriced since the page loaded) is refused instead of refunded.
+export const denyOrder = async (
+	orderId: number,
+	deniedBy: string,
+	reason: string,
+	expectedRefundHundredths: number
+): Promise<DBResponse> => {
+	try {
+		return await withTransaction(async client => {
+			const found = await client.query(
+				`SELECT o."orderItem", o.qty, o."ordererEmail", o.status, o.fulfiller,
+				        coalesce(o."priceHundredths", s."priceHundredths") AS "unitPriceHundredths"
+				 FROM orders o LEFT JOIN shop_items s ON s."itemID" = o."itemID"
+				 WHERE o.id = $1
+				 FOR UPDATE OF o`,
+				[orderId]
+			)
+			const order = found.rows[0]
+			if (!order) {
+				throw new TransactionAbort(404, "Order not found")
+			}
+			if (order.status === "denied") {
+				throw new TransactionAbort(409, "This order was already denied and refunded")
+			}
+			if (order.status === "fulfilled" || (order.fulfiller ?? "") !== "") {
+				throw new TransactionAbort(409, "This order was already fulfilled, so it can't be denied")
+			}
+			const refundHundredths = computeRefundHundredths(order.unitPriceHundredths, order.qty)
+			if (refundHundredths === null) {
+				throw new TransactionAbort(
+					409,
+					"Can't work out what this order cost (no recorded price, or the item is gone), so it can't be refunded automatically"
+				)
+			}
+			if (refundHundredths !== expectedRefundHundredths) {
+				throw new TransactionAbort(409, "The refund amount for this order changed. Reload the page and try again.")
+			}
+			await client.query("UPDATE orders SET status = 'denied', \"moreData\" = $2 WHERE id = $1", [
+				orderId,
+				encodeOrderDenial({ reason, deniedBy, deniedAt: new Date().toISOString(), refundHundredths }),
+			])
+			const credit = await client.query(
+				'UPDATE users SET "balanceHundredths" = "balanceHundredths" + $1 WHERE email = $2 RETURNING "slackId", "balanceHundredths"',
+				[refundHundredths, order.ordererEmail]
+			)
+			if (credit.rows.length !== 1) {
+				throw new TransactionAbort(409, "The account that placed this order no longer exists, so it can't be refunded")
+			}
+			await insertLedgerEntryTx(client, {
+				email: order.ordererEmail,
+				slackId: credit.rows[0].slackId ?? "",
+				sign: true,
+				amountHundredths: refundHundredths,
+				reason: "shop order denied",
+				remarks: `Refunded ${formatAqua(refundHundredths)} for denied order #${orderId} (${order.qty} x ${order.orderItem}), denied by ${deniedBy}: ${reason}`,
+			})
+			return respond(200, {
+				message: "Order denied and refunded",
+				refundHundredths,
+				orderItem: order.orderItem as string,
+				qty: order.qty as string,
+				ordererSlackId: (credit.rows[0].slackId ?? "") as string,
+			})
+		})
+	} catch (error) {
+		return abortResponse(error, "Denying the order failed")
+	}
 }
 //RSVP Functions
 export const createRSVP = async (rsvpData: { name: string; slackId: string; moreData: unknown }) => {
