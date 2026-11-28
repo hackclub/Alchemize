@@ -2,6 +2,7 @@
 	import Button from "$lib/components/ui/button/button.svelte"
 	import Input from "$lib/components/ui/input/input.svelte"
 	import { cn } from "$lib/lib/utils"
+	import { getOrderState } from "$lib/orders"
 	const { data } = $props()
 
 	let searchQuery = $state("")
@@ -11,10 +12,12 @@
 
 		raw.sort((a, b) => new Date(b.createdTime).getTime() - new Date(a.createdTime).getTime())
 
-		const unfulfilled = raw.filter(o => !o.fields.fulfiller)
-		const fulfilled = raw.filter(o => o.fields.fulfiller)
+		const withState = raw.map(o => ({ ...o, state: getOrderState(o.fields.status, o.fields.fulfiller) }))
+		// Orders still waiting on a fulfiller first, then the ones already fulfilled or denied
+		const pending = withState.filter(o => o.state === "pending")
+		const handled = withState.filter(o => o.state !== "pending")
 
-		return [...unfulfilled, ...fulfilled]
+		return [...pending, ...handled]
 	})
 
 	const filteredOrders = $derived(() => {
@@ -25,11 +28,7 @@
 				orderIdString.toLowerCase().includes(searchQuery.toLowerCase()) ||
 				order.fields.orderItem.toLowerCase().includes(searchQuery.toLowerCase())
 
-			const isFulfilled = !!order.fields.fulfiller
-			const matchesTab =
-				currentTab === "all" ||
-				(currentTab === "pending" && !isFulfilled) ||
-				(currentTab === "fulfilled" && isFulfilled)
+			const matchesTab = currentTab === "all" || currentTab === order.state
 
 			return matchesSearch && matchesTab
 		})
@@ -54,7 +53,7 @@
 			</div>
 
 			<div class="flex w-full items-center gap-x-1 rounded-lg border border-zinc-800 bg-zinc-950 p-1 sm:w-auto">
-				{#each ["all", "pending", "fulfilled"] as tab (tab)}
+				{#each ["all", "pending", "fulfilled", "denied"] as tab (tab)}
 					<button
 						type="button"
 						class={cn(
@@ -75,7 +74,12 @@
 					<div class="flex flex-col gap-y-1">
 						<div class="flex items-center gap-x-2">
 							<span class="font-mono text-xs text-zinc-500 group-hover:text-zinc-400">#{order.fields.id}</span>
-							{#if order.fields.fulfiller}
+							{#if order.state === "denied"}
+								<span
+									class="inline-flex items-center rounded-full border border-red-500/20 bg-red-500/10 px-2 py-0.5 text-[10px] font-medium text-red-400">
+									Denied
+								</span>
+							{:else if order.state === "fulfilled"}
 								<span
 									class="inline-flex items-center rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400">
 									Fulfilled
@@ -98,11 +102,11 @@
 								variant="outline"
 								class={cn(
 									"h-9 px-4 text-xs font-medium transition-all duration-200",
-									order.fields.fulfiller
+									order.state !== "pending"
 										? "border-zinc-800 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
 										: "border-transparent bg-emerald-600 text-primary-foreground shadow-md shadow-emerald-950/20 hover:bg-emerald-600/50"
 								)}>
-								{order.fields.fulfiller ? "View Details" : "Process order"}
+								{order.state !== "pending" ? "View Details" : "Process order"}
 							</Button>
 						</a>
 					</div>
