@@ -560,8 +560,8 @@
 													models
 												</li>
 												<li>
-													Time tracked with Hackatime or Lapse. Shipping needs a linked Hackatime project that holds
-													that time
+													Time tracked with Hackatime or Lapse. Sync Lapse time to Hackatime, then link that Hackatime
+													project here
 												</li>
 											</ul>
 											<p class="font-note text-[11px] leading-normal text-muted-foreground">

@@ -334,7 +334,8 @@ Please reship after implementing these changes and we will take another look at 
 								component of a hardware or engineering ship) or technical in process (made in CAD software). Blender is
 								not technical in process: a technical component built in Blender is fine, an artistic model built in CAD
 								is fine, an artistic model built in Blender is not (that is art time, subject to the 30% rule).
-								<br /><strong class="text-zinc-200">Time:</strong> tracked with Hackatime or Lapse, same as software.
+								<br /><strong class="text-zinc-200">Time:</strong> tracked with Hackatime or Lapse (Lapse time is synced
+								to Hackatime), same as software.
 								<br /><strong class="text-zinc-200">Demo:</strong> a video or photos of the build. For a design-phase project
 								with nothing built yet, a video or renders of the design is fine.</td>
 						</tr>
