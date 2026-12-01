@@ -63,6 +63,13 @@
 			"filePath": "/markdown/Software/UnrealEngine/CreatingA2DGameWithUnrealEngine/Guide.md"
 		}
 	],
+	"Hardware": [
+		{
+			"name": "Hardware Submission Requirements",
+			"path": "/docs/hardware/submission-requirements",
+			"filePath": "/markdown/Hardware/Submission Requirements.md"
+		}
+	],
 	"Issues": [
 		{
 			"name": "HCA Configs",

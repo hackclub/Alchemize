@@ -7,7 +7,12 @@ export const PROJECT_TYPES = [
 	{ value: "desktop", label: "Desktop App" },
 	{ value: "terminal", label: "Terminal App" },
 	{ value: "cross-platform", label: "Cross platform playable" },
+	{ value: "hardware", label: "Hardware" },
 ] as const
+
+// Hardware is reviewed against its own checklist (BOM, PCB files, CAD sources, firmware) instead of a live demo
+export const HARDWARE_TYPE = "hardware"
+export const HARDWARE_DOCS_PATH = "/docs/hardware/submission-requirements"
 
 export const isProjectType = (value: string): boolean => PROJECT_TYPES.some(type => type.value === value)
 
