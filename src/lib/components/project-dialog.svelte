@@ -12,7 +12,7 @@
 	import { Plus, Trash, ShieldAlert, ExternalLink } from "lucide-svelte"
 	import type { Log } from "$lib/types"
 	import { cn } from "$lib/lib/utils"
-	import { PROJECT_TYPES, projectTypeLabel } from "$lib/projectTypes"
+	import { HARDWARE_DOCS_PATH, HARDWARE_TYPE, PROJECT_TYPES, projectTypeLabel } from "$lib/projectTypes"
 	import { idvShipBlock, type IdvStatus } from "$lib/idv"
 
 	type HackatimeProject = {
@@ -543,6 +543,40 @@
 											{/each}
 										</select>
 									</div>
+
+									{#if type === HARDWARE_TYPE}
+										<div class="space-y-2 rounded-xl bg-card p-4 sm:col-span-2">
+											<p class="font-display text-xs font-bold tracking-wider text-foreground uppercase">
+												Hardware checklist
+											</p>
+											<ul class="list-disc space-y-1 pl-4 font-note text-[11px] leading-normal text-muted-foreground">
+												<li>A BOM listing every component by its specific part name, even parts you already own</li>
+												<li>The schematic and all PCB project files, if the project uses a PCB</li>
+												<li>A wiring diagram for any electronics that are not on a PCB</li>
+												<li>3D models in a modifiable format (.STEP, .F3D, ...) for printed parts, not only .STL</li>
+												<li>Firmware, if the project needs it to do its job</li>
+												<li>
+													CAD made in Onshape or Fusion, not Tinkercad. Blender only for technical parts, not artistic
+													models
+												</li>
+												<li>
+													Time tracked with Hackatime or Lapse. Sync Lapse time to Hackatime, then link that Hackatime
+													project here
+												</li>
+											</ul>
+											<p class="font-note text-[11px] leading-normal text-muted-foreground">
+												All of it goes in your repository. Use the demo link for a video or photos of the build, or a
+												video or renders of the design if nothing is built yet.
+												<a
+													href={HARDWARE_DOCS_PATH}
+													target="_blank"
+													rel="noopener noreferrer"
+													class="font-semibold text-primary underline underline-offset-4">
+													Full hardware requirements
+												</a>
+											</p>
+										</div>
+									{/if}
 
 									<div class="space-y-2">
 										<Label for="theme" class="font-display text-xs font-bold tracking-wider text-foreground uppercase">

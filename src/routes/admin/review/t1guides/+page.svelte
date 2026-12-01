@@ -308,14 +308,36 @@ Please reship after implementing these changes and we will take another look at 
 								>Must be published to a valid registry ecosystem manager (npm, PyPI) instead of a raw release. Reviewers
 								must trace functional usage manually or look over a sample implementation app.</td>
 						</tr>
-						<tr class="text-zinc-500 hover:bg-zinc-900/20">
-							<td class="flex items-center gap-1.5 p-4 font-bold whitespace-nowrap">
-								Hardware
-								<span class="rounded bg-zinc-800 px-1 text-[10px] font-normal text-zinc-400">Season 2 maybe....</span>
-							</td>
-							<td class="p-4 text-zinc-500 italic"
-								>Valid: Completed schematics/PCBs tracked via hackatime, soldering timelapses, or physical breadboard
-								wiring sheets. Invalid: Mere breadboard adjustments or mock simulations.</td>
+						<tr class="hover:bg-zinc-900/20">
+							<td class="p-4 font-bold whitespace-nowrap text-primary-foreground">Hardware</td>
+							<td class="p-4 text-zinc-300"
+								><strong class="text-zinc-200">BOM:</strong> always required unless the project is 3D model/print only.
+								Must list every component (even ones the submitter already owns) by specific part name ("Seeed Studio
+								XIAO RP2040", not "Microcontroller").
+								<br /><strong class="text-zinc-200">PCB:</strong> schematic and all PCB project files if it uses a PCB
+								(KiCad: <code class="rounded bg-zinc-900 px-1 py-0.5">.kicad_pro</code>,
+								<code class="rounded bg-zinc-900 px-1 py-0.5">.kicad_sch</code>,
+								<code class="rounded bg-zinc-900 px-1 py-0.5">.kicad_pcb</code>).
+								<br /><strong class="text-zinc-200">Wiring diagram:</strong> required if there are electronic components
+								without a PCB/schematic, or extra components not on the PCB.
+								<br /><strong class="text-zinc-200">3D models:</strong> a modifiable format (<code
+									class="rounded bg-zinc-900 px-1 py-0.5">.STEP</code
+								>, <code class="rounded bg-zinc-900 px-1 py-0.5">.STP</code>,
+								<code class="rounded bg-zinc-900 px-1 py-0.5">.F3D</code>, etc.) for any 3D printed part. Meshes like
+								<code class="rounded bg-zinc-900 px-1 py-0.5">.STL</code> are fine only in addition.
+								<br /><strong class="text-zinc-200">Firmware:</strong> required if the project needs it for its primary
+								purpose (most projects with microcontrollers). It can be untested and basic if the project is in the
+								design phase.
+								<br /><strong class="text-zinc-200">CAD:</strong> Tinkercad is disallowed, point them to Onshape or
+								Fusion.
+								<br /><strong class="text-zinc-200">3D model-only ships:</strong> must be technical in content (a
+								component of a hardware or engineering ship) or technical in process (made in CAD software). Blender is
+								not technical in process: a technical component built in Blender is fine, an artistic model built in CAD
+								is fine, an artistic model built in Blender is not (that is art time, subject to the 30% rule).
+								<br /><strong class="text-zinc-200">Time:</strong> tracked with Hackatime or Lapse (Lapse time is synced
+								to Hackatime), same as software.
+								<br /><strong class="text-zinc-200">Demo:</strong> a video or photos of the build. For a design-phase project
+								with nothing built yet, a video or renders of the design is fine.</td>
 						</tr>
 					</tbody>
 				</table>

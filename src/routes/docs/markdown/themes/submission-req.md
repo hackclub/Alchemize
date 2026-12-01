@@ -109,6 +109,11 @@ Your demo link should be stable and accessible long after you submit.
 
 * GitHub Releases containing executables or installers
 
+#### Hardware Projects
+
+* A video or photos of the build, or a video or renders of the design if nothing is built yet
+* See the [hardware requirements](/docs/hardware/submission-requirements) for what the repository must contain
+
 ### Not Accepted
 
 * Cloudflare Tunnels
