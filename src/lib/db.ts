@@ -17,6 +17,7 @@ import {
 import type { Item, Log } from "./types"
 import { CURRENCY_KEY, CURRENCY_NAME, hundredthsToUnits, formatAqua, minutesToHundredths } from "./currency"
 import { computeRefundHundredths, encodeOrderDenial, parseOrderDenial, parseOrderId } from "./orders"
+import { applyAdjustment, type AdjustmentDirection } from "./balanceAdjustment"
 import {
 	applyT2Award,
 	approvedAtT1By,
@@ -1688,6 +1689,91 @@ export const denyOrder = async (
 		})
 	} catch (error) {
 		return abortResponse(error, "Denying the order failed")
+	}
+}
+// Super-admin balance view: the balance alone, or null when no account has this email. Nothing else about the
+// account is selected, so nothing else can reach the page.
+export const getUserBalanceByEmail = async (email: string): Promise<number | null> => {
+	const rows = await db
+		.select({ balanceHundredths: userTable.balanceHundredths })
+		.from(userTable)
+		.where(eq(userTable.email, email))
+	return rows.length === 1 ? rows[0].balanceHundredths : null
+}
+
+// Manual balance adjustment by a super admin: change the balance and record the ledger entry in a single transaction.
+// The account row is locked first, so every check below sees the balance the update will apply to.
+// - `expectedBalanceHundredths` is the balance the admin confirmed against. Anything else (a purchase, an award,
+//   another admin, or this same request sent twice) is refused, so a confirmed adjustment is applied at most once
+//   and never to a balance the admin didn't see.
+// - Admins can't adjust their own account, matched by email or Slack ID (the two tables get them from different
+//   places, so either can identify the same person).
+// - The result must stay between zero and what the column holds; it is refused, never clamped.
+// The role check belongs to the caller (requireAdminApi(locals, "super_admin")).
+export const adjustUserBalance = async (
+	email: string,
+	direction: AdjustmentDirection,
+	amountHundredths: number,
+	expectedBalanceHundredths: number,
+	reason: string,
+	admin: { slackId: string; email: string }
+): Promise<DBResponse> => {
+	try {
+		return await withTransaction(async client => {
+			const found = await client.query(
+				'SELECT id, email, "slackId", "balanceHundredths" FROM users WHERE email = $1 FOR UPDATE',
+				[email]
+			)
+			if (found.rows.length !== 1) {
+				throw new TransactionAbort(404, "No account with this email")
+			}
+			const account = found.rows[0] as { id: number; email: string; slackId: string | null; balanceHundredths: number }
+			const accountSlackId = account.slackId ?? ""
+			if (
+				account.email.trim().toLowerCase() === admin.email.trim().toLowerCase() ||
+				(accountSlackId !== "" && accountSlackId === admin.slackId)
+			) {
+				throw new TransactionAbort(403, "You can't adjust your own balance. Ask another super admin.")
+			}
+			if (account.balanceHundredths !== expectedBalanceHundredths) {
+				throw new TransactionAbort(
+					409,
+					"This balance changed since you loaded the page, so nothing was adjusted. Check the new balance and confirm again."
+				)
+			}
+			const adjusted = applyAdjustment(account.balanceHundredths, direction, amountHundredths)
+			if (!adjusted.ok) {
+				throw new TransactionAbort(
+					409,
+					adjusted.problem === "overdraft"
+						? `Can't deduct ${formatAqua(amountHundredths)}: the balance is only ${formatAqua(account.balanceHundredths)}`
+						: "This would take the balance past the maximum an account can hold"
+				)
+			}
+			const updated = await client.query(
+				'UPDATE users SET "balanceHundredths" = $1 WHERE id = $2 AND "balanceHundredths" = $3',
+				[adjusted.balanceHundredths, account.id, account.balanceHundredths]
+			)
+			if (updated.rowCount !== 1) {
+				throw new TransactionAbort(409, "The balance could not be updated. Reload the page and try again.")
+			}
+			const isCredit = direction === "add"
+			await insertLedgerEntryTx(client, {
+				email: account.email,
+				slackId: accountSlackId,
+				sign: isCredit,
+				amountHundredths,
+				reason: "admin adjustment",
+				remarks: `${isCredit ? "Added" : "Deducted"} ${formatAqua(amountHundredths)} by super admin ${admin.slackId} (balance ${formatAqua(account.balanceHundredths)} -> ${formatAqua(adjusted.balanceHundredths)}): ${reason}`,
+			})
+			return respond(200, {
+				message: isCredit ? "Balance credited" : "Balance deducted",
+				userId: account.id,
+				balanceHundredths: adjusted.balanceHundredths,
+			})
+		})
+	} catch (error) {
+		return abortResponse(error, "Adjusting the balance failed")
 	}
 }
 //RSVP Functions
