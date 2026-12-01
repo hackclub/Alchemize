@@ -10,6 +10,8 @@ import {
 	normalizeAdjustmentReason,
 	parseAdjustmentAmount,
 	parseAdjustmentDirection,
+	parseAdjustmentRequestId,
+	adjustmentRemarksPrefix,
 } from "../../src/lib/balanceAdjustment"
 
 assert.equal(parseAdjustmentDirection("add"), "add")
@@ -71,6 +73,26 @@ assert.equal(
 assert.equal(normalizeAdjustmentReason("x".repeat(ADJUSTMENT_REASON_MAX_LENGTH + 1)), null)
 assert.equal(normalizeAdjustmentReason("refund\u0000for\u0007\nevent"), "refund for \nevent")
 console.log("ok - an adjustment needs a real reason within the length limit")
+
+const requestId = "3f2b8c1e-9a4d-4e6f-8b7a-0c1d2e3f4a5b"
+assert.equal(parseAdjustmentRequestId(requestId), requestId)
+assert.equal(parseAdjustmentRequestId(requestId.toUpperCase()), requestId, "one id whatever its case")
+for (const bad of [
+	"",
+	"abc",
+	requestId + "0",
+	requestId.slice(1),
+	` ${requestId}`,
+	`${requestId}%`,
+	"%",
+	null,
+	7,
+	{},
+]) {
+	assert.equal(parseAdjustmentRequestId(bad), null, `rejects ${JSON.stringify(bad)}`)
+}
+assert.equal(adjustmentRemarksPrefix(requestId), `[adjustment ${requestId}] `)
+console.log("ok - a confirmation id is a UUID and marks the start of the ledger remarks")
 
 assert.deepEqual(applyAdjustment(500, "add", 250), { ok: true, balanceHundredths: 750 })
 assert.deepEqual(applyAdjustment(500, "deduct", 250), { ok: true, balanceHundredths: 250 })

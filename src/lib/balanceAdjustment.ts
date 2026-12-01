@@ -13,6 +13,21 @@ export const MAX_ADJUSTMENT_HUNDREDTHS = 1_000 * HUNDREDTHS_PER_UNIT
 export const ADJUSTMENT_REASON_MIN_LENGTH = 5
 export const ADJUSTMENT_REASON_MAX_LENGTH = 500
 
+// Every confirmation gets its own id (a UUID made by the page when the dialog opens). It is written at the start of
+// the ledger remarks, and an id that is already there is refused: a confirmed adjustment is applied at most once even
+// if the same request is sent again after the balance has come back to the value it was confirmed against.
+const REQUEST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+export const parseAdjustmentRequestId = (value: unknown): string | null => {
+	if (typeof value !== "string") return null
+	const id = value.toLowerCase()
+	return REQUEST_ID_PATTERN.test(id) ? id : null
+}
+
+// Start of the ledger remarks for an adjustment. The repeat check compares exactly this many leading characters, so
+// nothing typed into the reason (which comes later in the remarks) can imitate or hide an id.
+export const adjustmentRemarksPrefix = (requestId: string): string => `[adjustment ${requestId}] `
+
 export const parseAdjustmentDirection = (value: unknown): AdjustmentDirection | null =>
 	value === "add" || value === "deduct" ? value : null
 

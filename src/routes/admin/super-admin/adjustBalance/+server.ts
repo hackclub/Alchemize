@@ -8,6 +8,7 @@ import {
 	MAX_ADJUSTMENT_HUNDREDTHS,
 	normalizeAdjustmentReason,
 	parseAdjustmentDirection,
+	parseAdjustmentRequestId,
 } from "$lib/balanceAdjustment"
 import { formatAqua } from "$lib/currency"
 import { requireAdminApi } from "$lib/server/auth"
@@ -21,8 +22,9 @@ const EMAIL_MAX_LENGTH = 455
 
 // Adds to or deducts from a user's Aqua Regia balance by hand. Super admins only: the role is re-read from the
 // admins table on every request (see getAdminSession), so a removed role stops working immediately.
-// The body carries what the admin confirmed in the dialog: the account, the direction, the amount and the balance
-// they saw. The database layer applies it only if that balance is still the current one.
+// The body carries what the admin confirmed in the dialog: the account, the direction, the amount, the balance they
+// saw and the id of that confirmation. The database layer applies it only if that balance is still the current one
+// and that id hasn't been applied before.
 export const POST: RequestHandler = async ({ request, locals }) => {
 	const admin = requireAdminApi(locals, "super_admin")
 
@@ -65,6 +67,10 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	if (!isBalanceHundredths(expectedBalanceHundredths)) {
 		return json({ error: "Missing the balance to confirm against. Reload the page and try again." }, { status: 400 })
 	}
+	const requestId = parseAdjustmentRequestId(body.requestId)
+	if (requestId === null) {
+		return json({ error: "Missing the confirmation id. Reload the page and try again." }, { status: 400 })
+	}
 	const reason = normalizeAdjustmentReason(body.reason)
 	if (reason === null) {
 		return json(
@@ -75,10 +81,15 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		)
 	}
 
-	const result = await adjustUserBalance(email, direction, amountHundredths, expectedBalanceHundredths, reason, {
-		slackId: admin.slackId,
-		email: admin.email,
-	})
+	const result = await adjustUserBalance(
+		email,
+		direction,
+		amountHundredths,
+		expectedBalanceHundredths,
+		reason,
+		{ slackId: admin.slackId, email: admin.email },
+		requestId
+	)
 	const data = await result.json()
 	if (!result.ok) {
 		console.warn(`Balance adjustment refused (${result.status}) for super admin ${admin.slackId}: ${data.message}`)

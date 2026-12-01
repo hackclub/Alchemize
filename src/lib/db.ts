@@ -17,7 +17,7 @@ import {
 import type { Item, Log } from "./types"
 import { CURRENCY_KEY, CURRENCY_NAME, hundredthsToUnits, formatAqua, minutesToHundredths } from "./currency"
 import { computeRefundHundredths, encodeOrderDenial, parseOrderDenial, parseOrderId } from "./orders"
-import { applyAdjustment, type AdjustmentDirection } from "./balanceAdjustment"
+import { adjustmentRemarksPrefix, applyAdjustment, type AdjustmentDirection } from "./balanceAdjustment"
 import {
 	applyT2Award,
 	approvedAtT1By,
@@ -1701,11 +1701,18 @@ export const getUserBalanceByEmail = async (email: string): Promise<number | nul
 	return rows.length === 1 ? rows[0].balanceHundredths : null
 }
 
+// ledger.reason of every manual adjustment; the repeat check in adjustUserBalance looks entries up by it
+const ADMIN_ADJUSTMENT_REASON = "admin adjustment"
+
 // Manual balance adjustment by a super admin: change the balance and record the ledger entry in a single transaction.
 // The account row is locked first, so every check below sees the balance the update will apply to.
+// - `requestId` identifies one confirmation (see parseAdjustmentRequestId). It is written at the start of the ledger
+//   remarks in this transaction, and a request whose id is already in the ledger is refused, so a confirmed
+//   adjustment is applied at most once, even when the balance has since come back to the value it was confirmed
+//   against. Adjustments to one account run one at a time (the row lock), so two copies of a request can't both
+//   pass the check.
 // - `expectedBalanceHundredths` is the balance the admin confirmed against. Anything else (a purchase, an award,
-//   another admin, or this same request sent twice) is refused, so a confirmed adjustment is applied at most once
-//   and never to a balance the admin didn't see.
+//   another admin) is refused, so an adjustment is never applied to a balance the admin didn't see.
 // - Admins can't adjust their own account, matched by email or Slack ID (the two tables get them from different
 //   places, so either can identify the same person).
 // - The result must stay between zero and what the column holds; it is refused, never clamped.
@@ -1716,7 +1723,8 @@ export const adjustUserBalance = async (
 	amountHundredths: number,
 	expectedBalanceHundredths: number,
 	reason: string,
-	admin: { slackId: string; email: string }
+	admin: { slackId: string; email: string },
+	requestId: string
 ): Promise<DBResponse> => {
 	try {
 		return await withTransaction(async client => {
@@ -1734,6 +1742,18 @@ export const adjustUserBalance = async (
 				(accountSlackId !== "" && accountSlackId === admin.slackId)
 			) {
 				throw new TransactionAbort(403, "You can't adjust your own balance. Ask another super admin.")
+			}
+			const remarksPrefix = adjustmentRemarksPrefix(requestId)
+			const repeated = await client.query("SELECT 1 FROM ledger WHERE reason = $1 AND left(remarks, $2) = $3 LIMIT 1", [
+				ADMIN_ADJUSTMENT_REASON,
+				remarksPrefix.length,
+				remarksPrefix,
+			])
+			if (repeated.rows.length > 0) {
+				throw new TransactionAbort(
+					409,
+					"This adjustment was already applied, so nothing was changed. Check the balance and start a new one if needed."
+				)
 			}
 			if (account.balanceHundredths !== expectedBalanceHundredths) {
 				throw new TransactionAbort(
@@ -1763,8 +1783,8 @@ export const adjustUserBalance = async (
 				slackId: accountSlackId,
 				sign: isCredit,
 				amountHundredths,
-				reason: "admin adjustment",
-				remarks: `${isCredit ? "Added" : "Deducted"} ${formatAqua(amountHundredths)} by super admin ${admin.slackId} (balance ${formatAqua(account.balanceHundredths)} -> ${formatAqua(adjusted.balanceHundredths)}): ${reason}`,
+				reason: ADMIN_ADJUSTMENT_REASON,
+				remarks: `${remarksPrefix}${isCredit ? "Added" : "Deducted"} ${formatAqua(amountHundredths)} by super admin ${admin.slackId} (balance ${formatAqua(account.balanceHundredths)} -> ${formatAqua(adjusted.balanceHundredths)}): ${reason}`,
 			})
 			return respond(200, {
 				message: isCredit ? "Balance credited" : "Balance deducted",

@@ -34,6 +34,8 @@
 		amountHundredths: number
 		reason: string
 		balance: number
+		// Identifies this one confirmation, so the server applies it at most once
+		requestId: string
 	} | null>(null)
 	const balance = $derived(data.balanceHundredths)
 	const amountHundredths = $derived(parseAdjustmentAmount(amountText))
@@ -58,7 +60,7 @@
 
 	const openConfirm = () => {
 		if (balance === null || amountHundredths === null || cleanReason === null || !preview?.ok) return
-		pending = { direction, amountHundredths, reason: cleanReason, balance }
+		pending = { direction, amountHundredths, reason: cleanReason, balance, requestId: crypto.randomUUID() }
 		confirmEmail = ""
 		confirmOpen = true
 	}
@@ -75,6 +77,7 @@
 					amountHundredths: pending.amountHundredths,
 					expectedBalanceHundredths: pending.balance,
 					reason: pending.reason,
+					requestId: pending.requestId,
 					confirmEmail,
 				}),
 			})
