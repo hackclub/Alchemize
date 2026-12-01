@@ -559,7 +559,10 @@
 													CAD made in Onshape or Fusion, not Tinkercad. Blender only for technical parts, not artistic
 													models
 												</li>
-												<li>Time tracked with Hackatime or Lapse, like any other project</li>
+												<li>
+													Time tracked with Hackatime or Lapse. Shipping needs a linked Hackatime project that holds
+													that time
+												</li>
 											</ul>
 											<p class="font-note text-[11px] leading-normal text-muted-foreground">
 												All of it goes in your repository. Use the demo link for a video or photos of the build, or a

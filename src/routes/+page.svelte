@@ -506,7 +506,8 @@
 					<div class="min-h-0 overflow-hidden">
 						<p class="px-2 pb-6 text-[0.95rem] leading-[1.75] text-muted-foreground">
 							Yes. Choose the Hardware project type when you create your project. Your repository needs a bill of
-							materials, your PCB and CAD source files, and any firmware the project needs; see the
+							materials (unless the project is 3D model/print only), your PCB source files if it uses a PCB, modifiable
+							CAD files for any 3D printed parts, and any firmware the project needs; see the
 							<a href="/docs/hardware/submission-requirements" class="text-primary underline underline-offset-4"
 								>hardware requirements</a> for the full list.
 						</p>

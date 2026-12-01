@@ -8,7 +8,7 @@ Everything in the general submission checklist still applies: tracked time, a pu
 
 ## Tracking Your Time
 
-Track hardware work the same way as software: with Hackatime or Lapse.
+Track hardware work the same way as software: with Hackatime or Lapse. To ship, the project still needs a linked Hackatime project, and the time credited is the time recorded on it.
 
 ---
 
@@ -58,10 +58,10 @@ The dashboard still asks for a demo link and two screenshots.
 ## Final Checklist
 
 * Project type set to Hardware
-* BOM with every component and specific part names
+* BOM with every component and specific part names (not needed if the project is 3D model/print only)
 * Schematic and PCB project files (if you use a PCB)
 * Wiring diagram (if you have electronics that are not on a PCB)
 * Modifiable 3D model files (if you have 3D printed parts)
 * Firmware (if your project needs it)
-* Time tracked with Hackatime or Lapse
+* Time tracked with Hackatime or Lapse, and a Hackatime project linked on the dashboard
 * CAD made in Onshape or Fusion, not Tinkercad, and no artistic models built in Blender
