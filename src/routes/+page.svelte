@@ -32,6 +32,51 @@
 		openFaq = openFaq === question ? null : question
 	}
 
+	type FooterLink = { label: string; href: string; external?: boolean }
+
+	const footerSections: { title: string; links: FooterLink[] }[] = [
+		{
+			title: "Alchemize",
+			links: [
+				{ label: "Home", href: "#" },
+				{ label: "How it works", href: "#how-it-works" },
+				{ label: "The shop", href: "#prizes" },
+				{ label: "Guide", href: "/docs" },
+				{ label: "FAQ", href: "#faq" },
+			],
+		},
+		{
+			title: "Hack Club",
+			links: [
+				{ label: "Philosophy", href: "https://hackclub.com/philosophy", external: true },
+				{ label: "Our Team & Board", href: "https://hackclub.com/team", external: true },
+				{ label: "Branding", href: "https://hackclub.com/brand", external: true },
+				{ label: "Donate", href: "https://hackclub.com/philanthropy", external: true },
+			],
+		},
+		{
+			title: "Resources",
+			links: [
+				{ label: "Community Events", href: "https://events.hackclub.com/", external: true },
+				{ label: "Toolbox", href: "https://toolbox.hackclub.com/", external: true },
+				{ label: "Fulfillment Bounty", href: "https://forms.hackclub.com/bounty", external: true },
+				{ label: "Code of Conduct", href: "https://hackclub.com/conduct", external: true },
+				{ label: "Terms and Conditions", href: "https://hackclub.com/privacy-and-terms", external: true },
+			],
+		},
+		{
+			title: "Help",
+			links: [
+				{
+					label: "#alchemize-help on Slack",
+					href: "https://hackclub.enterprise.slack.com/archives/C0ASVK0HHEX",
+					external: true,
+				},
+				{ label: "identity@hackclub.com", href: "mailto:identity@hackclub.com" },
+			],
+		},
+	]
+
 	onMount(() => {
 		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
 
@@ -550,108 +595,36 @@
 	</div>
 </section>
 
-<footer class="border-t-3 border-border px-12 pt-16" id="footer" style="background-color: var(--background);">
-	<div class="max-w-content mx-auto flex items-start justify-between gap-12 pb-12">
-		<div class="flex flex-col gap-3">
+<footer class="border-t-3 border-border px-6 pt-16 md:px-12" id="footer" style="background-color: var(--background);">
+	<div class="max-w-content mx-auto flex flex-col gap-12 pb-12 xl:flex-row xl:items-start xl:justify-between">
+		<div class="flex max-w-96 flex-col gap-3">
 			<img src="assets/Alchemize.png" alt="Alchemize Logo" class="-mb-3 h-16 w-[240px] object-contain object-left" />
-			<p class="max-w-80 text-[0.82rem] leading-[1.65] text-muted-foreground">
-				A Hack Club program. Hack Club is a 501(c)(3) non-profit with a network of more than 100,000 teenagers in 119
-				countries, all of them learning by shipping.
+			<p class="text-[0.9rem] font-semibold text-foreground">A project from Hack Club</p>
+			<p class="text-[0.82rem] leading-[1.65] text-muted-foreground">
+				Hack Club is a 501(c)(3) nonprofit and network of 60k+ technical high schoolers. We believe you learn best by
+				building so we're creating community and providing grants so you can make awesome projects. In the past few
+				years, we've partnered with GitHub to run Summer of Making, hosted the world's longest hackathon on land, and
+				ran Canada's largest high school hackathon.
 			</p>
 		</div>
 
-		<nav class="grid grid-cols-[repeat(3,auto)] gap-14" aria-label="Footer navigation">
-			<div>
-				<h4 class="mb-5 text-[0.75rem] font-extrabold tracking-[0.12em] text-primary uppercase">ALCHEMIZE</h4>
-				<ul class="*:mb-3">
-					<li>
-						<a
-							class="text-[0.9rem] text-muted-foreground transition-colors duration-300 ease-[ease] hover:text-foreground"
-							href="#">Home</a>
-					</li>
-					<li>
-						<a
-							class="text-[0.9rem] text-muted-foreground transition-colors duration-300 ease-[ease] hover:text-foreground"
-							href="#how-it-works">How it works</a>
-					</li>
-					<li>
-						<a
-							class="text-[0.9rem] text-muted-foreground transition-colors duration-300 ease-[ease] hover:text-foreground"
-							href="#prizes">The shop</a>
-					</li>
-				</ul>
-			</div>
-
-			<div>
-				<h4 class="mb-5 text-[0.75rem] font-extrabold tracking-[0.12em] text-primary uppercase">HACK CLUB</h4>
-				<ul class="*:mb-3">
-					<li>
-						<a
-							class="text-[0.9rem] text-muted-foreground transition-colors duration-300 ease-[ease] hover:text-foreground"
-							href="https://hackclub.com/philosophy"
-							target="_blank"
-							rel="noopener">Philosophy</a>
-					</li>
-					<li>
-						<a
-							class="text-[0.9rem] text-muted-foreground transition-colors duration-300 ease-[ease] hover:text-foreground"
-							href="https://hackclub.com/team"
-							target="_blank"
-							rel="noopener">Team</a>
-					</li>
-					<li>
-						<a
-							class="text-[0.9rem] text-muted-foreground transition-colors duration-300 ease-[ease] hover:text-foreground"
-							href="https://hackclub.com/donate"
-							target="_blank"
-							rel="noopener">Donate</a>
-					</li>
-					<li>
-						<a
-							class="text-[0.9rem] text-muted-foreground transition-colors duration-300 ease-[ease] hover:text-foreground"
-							href="https://hackclub.com/brand"
-							target="_blank"
-							rel="noopener">Branding</a>
-					</li>
-				</ul>
-			</div>
-
-			<div>
-				<h4 class="mb-5 text-[0.75rem] font-extrabold tracking-[0.12em] text-primary uppercase">HELP</h4>
-				<ul class="*:mb-3">
-					<li>
-						<a
-							class="text-[0.9rem] text-muted-foreground transition-colors duration-300 ease-[ease] hover:text-foreground"
-							href="https://hackclub.enterprise.slack.com/archives/C0ASVK0HHEX"
-							target="_blank"
-							rel="noopener">#alchemize-help on Slack</a>
-					</li>
-					<li>
-						<a
-							class="text-[0.9rem] text-muted-foreground transition-colors duration-300 ease-[ease] hover:text-foreground"
-							href="mailto:identity@hackclub.com">identity@hackclub.com</a>
-					</li>
-					<li>
-						<a
-							class="text-[0.9rem] text-muted-foreground transition-colors duration-300 ease-[ease] hover:text-foreground"
-							href="https://forms.hackclub.com/bounty">Fulfilment bounty</a>
-					</li>
-					<li>
-						<a
-							class="text-[0.9rem] text-muted-foreground transition-colors duration-300 ease-[ease] hover:text-foreground"
-							href="https://hackclub.com/conduct"
-							target="_blank"
-							rel="noopener">Code of conduct</a>
-					</li>
-					<li>
-						<a
-							class="text-[0.9rem] text-muted-foreground transition-colors duration-300 ease-[ease] hover:text-foreground"
-							href="https://hackclub.com/privacy"
-							target="_blank"
-							rel="noopener">Privacy &amp; terms</a>
-					</li>
-				</ul>
-			</div>
+		<nav class="grid grid-cols-2 gap-x-10 gap-y-8 md:grid-cols-[repeat(4,auto)]" aria-label="Footer navigation">
+			{#each footerSections as section (section.title)}
+				<div>
+					<h4 class="mb-5 text-[0.75rem] font-extrabold tracking-[0.12em] text-primary uppercase">{section.title}</h4>
+					<ul class="*:mb-3">
+						{#each section.links as link (link.href)}
+							<li>
+								<a
+									class="text-[0.9rem] text-muted-foreground transition-colors duration-300 ease-[ease] hover:text-foreground"
+									href={link.href}
+									target={link.external ? "_blank" : undefined}
+									rel={link.external ? "noopener noreferrer" : undefined}>{link.label}</a>
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{/each}
 		</nav>
 	</div>
 
